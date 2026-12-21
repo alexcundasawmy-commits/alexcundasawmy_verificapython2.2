@@ -1,0 +1,65 @@
+name: Correzione Automatica
+
+on:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  valutazione:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Scarica il codice del repository
+        uses: actions/checkout@v5
+
+      - name: Controllo scadenza verifica
+        run: |
+          python3 - << 'EOF'
+          import datetime, os, sys
+
+          # IMPOSTA QUI DATA E ORA DI FINE IN UTC (es. 11:20 italiane = 10:20 UTC)
+          scadenza = datetime.datetime.fromisoformat("2026-12-16T10:20:00+00:00")
+          adesso = datetime.datetime.now(datetime.timezone.utc)
+
+          print(f"Ora attuale UTC: {adesso.strftime('%H:%M:%S')}")
+          print(f"Scadenza UTC:    {scadenza.strftime('%H:%M:%S')}")
+
+          if adesso > scadenza:
+              ora_consegna = adesso.strftime("%H:%M:%S")
+              ora_limite = scadenza.strftime("%H:%M:%S")
+              msg = f"TEMPO SCADUTO: consegna effettuata alle {ora_consegna} UTC (limite: {ora_limite} UTC)."
+              print(msg)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                  f.write(f"## ❌ {msg}\n")
+              sys.exit(1)
+          EOF
+
+      - name: Verifica integrità dei file di test
+        run: |
+          python3 - << 'EOF'
+          import hashlib, os, sys
+
+          HASH_TEST_ATTESO="1842f5e37ae363b12b6f44c4a6380c1b0aae3c20c42e662887d397ff910b2fd2"
+          HASH_CONF_ATTESO="f5cbbc1d3b8a4b4f0f6f71aa3ffb44cef5e067bb3b209a66eae9769b355e9f01"
+
+          def sha256_norm(percorso):
+              with open(percorso, "rb") as f:
+                  dati = f.read().replace(b"\r\n", b"\n")
+              return hashlib.sha256(dati).hexdigest()
+
+          if sha256_norm("test_esercizi.py") != HASH_TEST_ATTESO or sha256_norm("conftest.py") != HASH_CONF_ATTESO:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                  f.write("## ❌ VERIFICA ANNULLATA: I file di test sono stati modificati!\n")
+              sys.exit(1)
+          EOF
+
+      - name: Configura Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Installa pytest
+        run: pip install pytest
+
+      - name: Esegui valutazione automatica
+        run: pytest -v -s
