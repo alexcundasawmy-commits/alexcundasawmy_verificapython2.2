@@ -6,6 +6,13 @@ def indice_minimo(numeri: list[int]) -> int | None:
     Se la lista è vuota, restituisce None.
     """
     # TODO: Scrivi qui il tuo codice
+    if len(numeri)==0:
+        return None
+    else:
+        minimo=numeri[0]
+        for i in range(0, len(numeri)):
+            if minimo>numeri[i]:
+                minimo=numeri[i]
     pass
 
 
